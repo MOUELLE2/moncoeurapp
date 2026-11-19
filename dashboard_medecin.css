@@ -1,0 +1,16 @@
+body { font-family: Arial, sans-serif; background: #f2f4f8; margin: 0; }
+    header { background: #193cba; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: white; text-decoration: none; margin: 0 10px; }
+    .container { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; }
+    .gauche { flex: 2; min-width: 300px; background: white; padding: 20px; border-radius: 10px; }
+    .droite { flex: 1; min-width: 250px; background: white; padding: 20px; border-radius: 10px; height: fit-content; }
+    .filtres button { padding: 8px 12px; border-radius: 20px; border: 1px solid #1a4dff; background: white; cursor: pointer; margin-right: 5px; }
+    .filtres .actif { background: #1a4dff; color: white; }
+    .carte { border: 1px solid #ddd; border-radius: 10px; padding: 15px; margin-top: 15px; }
+    .btn-accepter { background: #1a4dff; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+    .btn-refuser { background: white; color: red; border: 1px solid red; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+    .expire { background: #fff3cd; padding: 3px 8px; border-radius: 10px; font-size: 12px; float: right; }
+    .accepte-box { background: #e8f5e9; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+    .act{display: flex;}
+    .actif{position:relative; background: radial-gradient(ellipse 80% 30% at 60% 10%,rgba(255,255,255,0.9)0%,rgba(255,255,255,0)60%),#f49a13;padding: 3px 8px;border-radius: 30%;margin: 4px;color: #070c9c;}
+    h2{color: #00358d;}

@@ -1,0 +1,43 @@
+*{margin: 0; padding: 0; box-sizing: border-box;}
+body{font-family: Georgia, 'Times New Roman', Times, serif; background: #eef5ff; color: #09265f;}
+#page{width: 100%;min-height: 100vh;}
+
+/* contenu du dashboard */
+.baniere{width: 96%;min-height: 210px;margin: 20px auto;padding: 35px;display: flex;align-items: center;justify-content: center;background: linear-gradient(120deg,#00358d,#0879ed,#0050b8);color: white;border-radius: 20px;box-shadow: 0 5px 15px rgba(0.25);}
+.contenu p{font-size: 20px;margin-top: 15px;}
+
+.role{display: inline-flex;align-items: center;justify-content: center;gap: 10px;padding: 10px 25px; border: 2px solid white;border-radius: 30px;background: rgba(255, 255, 255, 0.15);font-size: 15px;color: white;}
+.logo{width: 32px;height: 32px;display: inline-flex;align-items: center;justify-content: center;background: white;color: #0879ed;border-radius: 50%;}
+.logo::before{content:"";font-size: 19px;}
+
+.profil{width: 96%;margin: 25px auto;padding: 25px;background: white;border-radius: 18px;border-left: 6px solid #0879ed;box-shadow: 0 4px 12px rgba(0,40,120,0.12);}
+.profil h2{font-size: 26px;color: #00358d;margin-bottom: 20px;}
+.profil-contenu{display: flex;align-items: center;gap: 20px;}
+.avatar{width: 75px;height: 75px;display: flex;align-items: center;justify-content: center;border-radius: 50%;background: linear-gradient(135deg,#0879ed,#00358d);color: white;font-size: 32px;font-weight: bold;box-shadow: 0 4px 10px rgba(0,40,120,0.25);}
+.profil-contenu h3{font-size: 22px;margin-bottom: 10px;color: #00358d;}
+.profil-contenu p{font-size: 16px;margin-bottom: 7px;color: #52627c;}
+
+.statistiques{width: 96%;margin: 25px auto;display: grid;grid-template-columns: repeat(4, 1fr);gap: 18px;}
+.carte{padding: 22px;text-align: center;background: white;border-radius: 18px; box-shadow: 0 4px 12px rgba(0.12);transition: 0.3s;}
+.carte:hover{transform: translateY(-5px);box-shadow: 0 8px 18px rgba(0.2);}
+.icone{font-size: 40px;margin-bottom: 12px;}
+.carte h3{color: #00358d;font-size: 20px;margin-bottom: 12px;}
+.carte p{color: #64748b;margin-bottom: 15px;}
+.carte a{display: inline-block;padding: 10px 20px;background: linear-gradient(135deg,#0879ed,#00358d);color: white;text-decoration: none;border-radius: 25px;transition: 0.3s;}
+.carte a:hover{background: linear-gradient(135deg,#ffb01f,#ff7900);}
+
+.activites{width: 96%;margin: 25px auto;padding: 25px;background: white;border-radius: 18px;box-shadow: 0 4px 12px rgba(0, 40, 120, 0.12);}
+.activites h2{color: #00358d;font-size: 25px;margin-bottom: 20px;}
+.activite-vide{padding: 25px;text-align: center;background: #f1f6ff;border-radius: 12px;color: #64748b;}
+
+.conseil{width: 96%;margin: 25px auto;padding: 25px;color: white;background: linear-gradient(120deg, #00358d, #0879ed);border-radius: 18px;box-shadow: 0 4px 12px rgba(0, 40, 120, 0.2);}
+.conseil h2{font-size: 24px;margin-bottom: 15px;}
+.conseil p{font-size: 17px;line-height: 1.7;}
+
+footer{padding:22px;text-align: center;background: #00266e;color: white;}
+
+@media(max-width:1000px){.statistiques{grid-template-columns: repeat(2,1fr);}.contenu h1{font-size: 30px;}}
+@media(max-width:600px){.baniere{padding: 25px 15px;}.contenu h1{font-size: 24px;}.role{font-size: 16px;}.statistiques{grid-template-columns: 1fr;}.profil-contenu{flex-direction: column;align-items: flex-start;}}
+
+@media(max-width:1000px){nav h3{font-size: 15px;}nav a{font-size: 12px;padding: 5px 3px;}nav span{font-size: 10px;padding: 2px 6px;}.titre{font-size: 20px;} p{font-size: 15px;}.compte{font-size: 13px;}.infos{font-size: 13px;}}
+@media(max-width:1500px){#page{flex-direction: column;}nav{width: 100%;}nav{order: -1;}nav{display: flex;flex-wrap:nowrap;font-size: 10px;}nav{align-items: center;gap: 20px;}nav::before{display: block;}nav::after{display: block;}nav::after{right: 44.7%;}.cartes{display: flex;gap: 70px;}}
