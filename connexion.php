@@ -2,18 +2,28 @@
 session_start();
 require 'db.php';
 
-// Page d'arrivée de chaque rôle (à remplacer au fur et à mesure que les pages existent)
-$destinations = [
-    'patient'        => 'dashboard/dashboard.php',
-    'employe'        => '#dashboard_employe.php',
-    'medecin'        => 'dashboard_Medecin.php',
-    'administrateur' => '#dashboard_admin.php',
+// Les quatre profils proposés par les boutons
+$roles = [
+    'patient'        => 'Patient',
+    'employe'        => 'Employé',
+    'medecin'        => 'Médecin',
+    'administrateur' => 'Administrateur',
 ];
 
+// Page d'arrivée de chaque rôle (à remplacer quand les pages existent)
+$destinations = array_fill_keys(array_keys($roles), 'dashboard/dashboard.php');
+$destinations['medecin'] = 'dashboard_Medecin.php';
+
 // Déjà connecté : on renvoie vers sa page
-if (isset($_SESSION['role'], $_SESSION['role'])) {
-    header('Location: ' . $destinations[$_SESSION['role']]);
+if (isset($_SESSION['id'], $_SESSION['role'])) {
+    header('Location: ' . ($destinations[$_SESSION['role']] ?? 'dashboard/dashboard.php'));
     exit;
+}
+
+// Bouton choisi (adresse ?role=medecin, ou champ caché du formulaire)
+$choisi = $_POST['role_choisi'] ?? $_GET['role'] ?? 'patient';
+if (!isset($roles[$choisi])) {
+    $choisi = 'patient';
 }
 
 $erreur = '';
@@ -23,7 +33,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = strtolower(trim($_POST['email'] ?? ''));
     $mdp   = $_POST['mot_de_passe'] ?? '';
 
-    // On cherche l'utilisateur et, en même temps, son rôle
     $st = $pdo->prepare(
         "SELECT u.id, u.nom, u.mot_de_passe, u.doit_changer_mdp,
                 (a.id IS NOT NULL) AS est_admin,
@@ -43,97 +52,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$u || !password_verify($mdp, $u['mot_de_passe'])) {
         $erreur = "Email ou mot de passe incorrect";
     } else {
-        // Le rôle vient de la base de données, jamais du formulaire
-        if ($u['est_admin'])                 { $role = 'administrateur'; }
-        elseif ($u['est_medecin'])           { $role = 'medecin'; }
-        elseif ($u['poste_employe'] !== null){ $role = 'employe'; }
-        elseif ($u['est_patient'])           { $role = 'patient'; }
-        else                                 { $role = ''; }
+        // Le vrai rôle vient de la base de données
+        if ($u['est_admin'])                  { $role = 'administrateur'; }
+        elseif ($u['est_medecin'])            { $role = 'medecin'; }
+        elseif ($u['poste_employe'] !== null) { $role = 'employe'; }
+        elseif ($u['est_patient'])            { $role = 'patient'; }
+        else                                  { $role = ''; }
 
-        if ($role === '') {
+        // Le bouton choisi doit correspondre au vrai rôle
+        if ($role === '' || $role !== $choisi) {
             $erreur = "Email ou mot de passe incorrect";
         } else {
             session_regenerate_id(true);
             $_SESSION['id']    = (int) $u['id'];
             $_SESSION['nom']   = $u['nom'];
-            $_SESSION['role']  = $u['role'];
-            $_SESSION['poste'] = $u['poste_employe'];   // ex. « secrétaire »
+            $_SESSION['role']  = $role;
+            $_SESSION['poste'] = $u['poste_employe'];
 
-            // Compte créé par l'administrateur : mot de passe provisoire à changer
             if ($u['doit_changer_mdp']) {
                 header('Location: changer_mdp.php');
                 exit;
             }
-            header('Location: ' . $destinations[$role]);
+            header('Location: ' . ($destinations[$role] ?? 'dashboard/dashboard.php'));
             exit;
         }
     }
-    $_SESSION['id'] = $user['id'];
-$_SESSION['role'] = $user['role']; // il vient de la table utilisateur
-
-$role = strtolower(trim($user['role'] ?? ''));
-$_SESSION['role'] = $role;
-
-if ($user['role'] == 'medecin') {
-    header("Location: dashboard_Medecin.php");
-    exit;
-}
-if ($user['role'] == 'patient') {
-    header("Location: dashboard_patient.php");
-    exit;
-}
-if ($user['role'] == 'employe') {
-    header("Location: dashboard_employe.php");
-    exit;
-}
-echo"role trouve dans la base : [" .$user['role'] . "]";
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion - Cabinet Médical</title>
     <link rel="stylesheet" href="commun.css">
     <link rel="stylesheet" href="connexion.css">
 </head>
-
 <body>
-<?php require 'menu.php' ?>
+    <?php require 'menu.php'; ?>
 
     <div class="card">
-        <h1>
-            Connexion au portail
-        </h1>
-        <p class="sub">Sélectionner votre role</p>
+        <h1>Connexion au portail</h1>
+        <div class="sub">Sélectionnez votre profil</div>
+
         <div class="roles">
-            <a href="?role=patient" class="active">Patient</a>
-            <a href="?role=employe" class="active">Employé</a>
-            <a href="?role=medecin" class="active">Médecin</a>
-            <a href="?role=admin" class="active">Administrateur</a>
+            <?php foreach ($roles as $cle => $libelle): ?>
+                <a href="connexion.php?role=<?= e($cle) ?>"
+                   class="<?= $cle === $choisi ? 'active' : '' ?>"><?= e($libelle) ?></a>
+            <?php endforeach; ?>
         </div>
-        <h2 style="text-align: center;color: #1e3a8a;text-transform: capitalize;">Connexion</h2>
-        <?php if ($erreur !==''): ?>
-            <p style="color:#b00020; text-aligne:center; "><?=e($erreur)?></p>
-        <?php endif;?>
-        <form method="POST" action="connexion.php">
-            <label for="email">Email ou Identifiant</label>
-            <input type="text" name="email" placeholder="ex: nom@cabinet.cm" value="<?=e($email)?>" required>
+
+        <h3 style="text-align:center; color:#1e3a8a;">Connexion (<?= e($roles[$choisi]) ?>)</h3>
+
+        <?php if (isset($_GET['inscrit'])): ?>
+            <p style="color:#0a7a3d; text-align:center;">
+                Votre compte a été créé. Vous pouvez vous connecter.
+            </p>
+        <?php endif; ?>
+
+        <?php if ($erreur !== ''): ?>
+            <p style="color:#b00020; text-align:center;"><?= e($erreur) ?></p>
+        <?php endif; ?>
+
+        <form method="post" action="connexion.php">
+            <input type="hidden" name="role_choisi" value="<?= e($choisi) ?>">
+
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="ex: nom@cabinet.cm"
+                   value="<?= e($email) ?>" required>
+
             <label for="mot_de_passe">Mot de passe</label>
-            <input type="password"  name="mot_de_passe" required>
+            <input type="password" id="mot_de_passe" name="mot_de_passe" required>
 
-            <div class="option">
-                <label style="display: flex;align-items:center;gap: 5px;margin: 0;font-weight: normal;">
-                    <input type="checkbox" name="remember" style="width: auto;">Se souvenir de moi
-                </label>
-                <a href="#mot-de-passe-oublie">Mot de passe oublié</a>
-            </div>
-
-            <button type="submit">Se connecter &gt;</button>
+            <button type="submit">Se connecter comme <?= e($roles[$choisi]) ?></button>
         </form>
+
+        <div class="option">
+            <span>Pas encore de compte ?</span>
+            <a href="inscription.php">S'inscrire</a>
+        </div>
     </div>
 </body>
-
 </html>

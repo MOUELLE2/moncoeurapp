@@ -1,16 +1,38 @@
-body { font-family: Arial, sans-serif; background: #f2f4f8; margin: 0; }
-    header { background: #193cba; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
-    header a { color: white; text-decoration: none; margin: 0 10px; }
-    .container { display: flex; gap: 20px; padding: 20px; flex-wrap: wrap; }
-    .gauche { flex: 2; min-width: 300px; background: white; padding: 20px; border-radius: 10px; }
-    .droite { flex: 1; min-width: 250px; background: white; padding: 20px; border-radius: 10px; height: fit-content; }
-    .filtres button { padding: 8px 12px; border-radius: 20px; border: 1px solid #1a4dff; background: white; cursor: pointer; margin-right: 5px; }
-    .filtres .actif { background: #1a4dff; color: white; }
-    .carte { border: 1px solid #ddd; border-radius: 10px; padding: 15px; margin-top: 15px; }
-    .btn-accepter { background: #1a4dff; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
-    .btn-refuser { background: white; color: red; border: 1px solid red; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
-    .expire { background: #fff3cd; padding: 3px 8px; border-radius: 10px; font-size: 12px; float: right; }
-    .accepte-box { background: #e8f5e9; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
-    .act{display: flex;}
-    .actif{position:relative; background: radial-gradient(ellipse 80% 30% at 60% 10%,rgba(255,255,255,0.9)0%,rgba(255,255,255,0)60%),#f49a13;padding: 3px 8px;border-radius: 30%;margin: 4px;color: #070c9c;}
-    h2{color: #00358d;}
+body{background: #ffffff;}
+.med{max-width:1180px;margin:0 auto;padding:30px 24px 48px;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;color:#1b1b2f}
+        .med h1{margin:0 20px 8px;font-family:Georgia,serif;font-size:34px;color:#1d1dc1;padding: 50px;}
+        .med h2{margin:0 0 18px;font-family:Georgia,serif;font-size:22px}
+        .onglets{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 24px}
+        .onglets a{font-weight:bold;font-size:15px;padding:10px 18px;border-radius:24px;border:2px solid #1d1dc1;background:#fff;color:#1d1dc1}
+        .onglets a.actif-onglet{background:#1d1dc1;color:#fff}
+        .cols{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start}
+        .carte{background:#e2e3e8ec;border-radius:16px;padding:26px;box-sizing:border-box;box-shadow:0 6px 20px rgba(29,29,193,.12)}
+        .carte.large{flex:2 1 460px}
+        .carte.etroite{flex:1 1 300px}
+        .ligne{border:1px solid #c9ccda;border-radius:12px;padding:18px;margin-bottom:14px}
+        .ligne-haut{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+        .ligne p{margin:8px 0 0;font-size:15px;color:#3b3b55}
+        .badge{background:#fdecc8;color:#6b3f00;font-size:14px;font-weight:bold;padding:4px 12px;border-radius:20px}
+        .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+        .actions form{margin:0}
+        .btn-ok{min-height:44px;background:#1d1dc1;color:#fff;border:2px solid #1d1dc1;border-radius:8px;font-size:15px;font-weight:bold;padding:0 22px;cursor:pointer}
+        .btn-non{min-height:44px;background:#fff;color:#8a1020;border:2px solid #8a1020;border-radius:8px;font-size:15px;font-weight:bold;padding:0 22px;cursor:pointer}
+        .ok{border-left:5px solid #0b5a2b;background:#eef8f2;border-radius:8px;padding:12px 14px;margin-bottom:12px}
+        .msg{background:#d9f2e3;color:#0b5a2b;border-radius:10px;padding:12px 16px;margin:0 0 18px;font-weight:bold}
+
+nav{position:fixed;top:0;left:0;width:100%;height:60px;background:#1d1dc1;paading:0 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:100;box-sizin:border-box;font-family: Arial, Helvetica, sans-serif;}
+nav span{position:relative; background: radial-gradient(ellipse 80% 30% at 60% 10%,rgba(255,255,255,0.9)0%,rgba(255,255,255,0)60%),#f49a13;border-radius:20px;padding:2px 8px ;}
+@media(max-width: 790px){
+    nav{font-size: 13px;}    
+}
+@media(max-width: 680px){
+    nav{font-size: 12px;}
+    nav span{padding:3px 2px;width: 20%;}    
+}
+@media(max-width: 600px){
+    nav{font-size: 11px;}
+    nav span{padding:2px 5px;width: 17%;}    
+}
+@media(max-width: 400px){
+    nav{font-size: 8px;}    
+}

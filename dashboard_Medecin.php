@@ -1,135 +1,216 @@
 <?php
-// ==========================================
-// FICHIER : dashboard_medecin.php
-// ROLE : Espace médecin - Demandes de rendez-vous
-// PROJET : Site du cabinet médical - v1.2
-// ==========================================
-
 session_start();
+require 'db.php';
 
-// 1. SECURITE : Seul un médecin peut voir cette page
-if (!isset($_SESSION['role']) || $_SESSION['role'] != 'medecin') {
-    header("Location: connexion.php");
-    exit();
+// Page réservée au médecin connecté
+if (!isset($_SESSION['id'], $_SESSION['role'])) {
+    header('Location: connexion.php');
+    exit;
+}
+if ($_SESSION['role'] !== 'medecin') {
+    header('Location: dashboard/dashboard.php');
+    exit;
 }
 
-// 2. CONNEXION A LA BASE DE DONNEES
-// Change le nom de la base si la tienne est différente
-try {
-    $pdo = new PDO("mysql:host=localhost;dbname=moncoeurapp;charset=utf8", "root", "");
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch (Exception $e) {
-    die("Erreur de connexion à la base : " . $e->getMessage());
+$idMedecin = (int) $_SESSION['id'];
+
+expirer_demandes($pdo);
+
+if (empty($_SESSION['csrf'])) {
+    $_SESSION['csrf'] = bin2hex(random_bytes(16));
 }
 
-$id_medecin = $_SESSION['id'];
+function date_fr(string $date): string {
+    $jours = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+    $mois  = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.',
+              'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    $t = strtotime($date);
+    return $jours[(int) date('w', $t)] . ' ' . date('j', $t) . ' '
+         . $mois[(int) date('n', $t) - 1] . ' ' . date('Y', $t);
+}
 
-// 3. ON RECUPERE LES DEMANDES EN ATTENTE POUR CE MEDECIN
-// On joint rendez_vous + utilisateur pour avoir le nom du patient
-$sql_attente = "
-    SELECT rendez_vous.id, rendez_vous.date, rendez_vous.heure, rendez_vous.motif_consultation, rendez_vous.date_creation, u.nom 
-    FROM rendez_vous 
-    JOIN utilisateur u ON rendez_vous.id_patient = u.id
-    WHERE rendez_vous.id_medecin = ? AND rendez_vous.statut = 'en attente'
-    ORDER BY rendez_vous.date ASC, rendez_vous.heure ASC
-";
-$stmt = $pdo->prepare($sql_attente);
-$stmt->execute([$id_medecin]);
-$demandes_attente = $stmt->fetchAll(PDO::FETCH_ASSOC);
+// Accepter ou refuser une demande
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals($_SESSION['csrf'], $_POST['csrf'] ?? '')) {
+        die("Requête invalide.");
+    }
+    $action = $_POST['action'] ?? '';
+    $id     = (int) ($_POST['id'] ?? 0);
 
-// 4. ON RECUPERE LES RENDEZ-VOUS ACCEPTES
-$sql_acceptes = "
-    SELECT r.date, r.heure, r.motif_consultation, u.nom 
-    FROM rendez_vous r
-    JOIN utilisateur u ON r.id_patient = u.id
-    WHERE r.id_medecin = ? AND r.statut = 'accepte'
-    ORDER BY r.date ASC, r.heure ASC
-";
-$stmt2 = $pdo->prepare($sql_acceptes);
-$stmt2->execute([$id_medecin]);
-$rendez_vous_acceptes = $stmt2->fetchAll(PDO::FETCH_ASSOC);
+    if (in_array($action, ['accepter', 'refuser'], true) && $id > 0) {
+        $nouveau = ($action === 'accepter') ? 'accepté' : 'refusé';
+        try {
+            $pdo->beginTransaction();
+
+            // Seulement une demande en attente, adressée à CE médecin
+            $st = $pdo->prepare(
+                "UPDATE rendez_vous SET statut = ?
+                 WHERE id = ? AND id_medecin = ? AND statut = 'en attente'"
+            );
+            $st->execute([$nouveau, $id, $idMedecin]);
+
+            if ($st->rowCount() === 1) {
+                // Trace dans le journal d'audit
+                $pdo->prepare(
+                    "INSERT INTO journal_audit (id_utilisateur, action, detail)
+                     VALUES (?, ?, ?)"
+                )->execute([
+                    $idMedecin,
+                    $action === 'accepter' ? 'acceptation_rendez_vous' : 'refus_rendez_vous',
+                    'Rendez-vous n° ' . $id,
+                ]);
+                $_SESSION['flash'] = ($action === 'accepter')
+                    ? "Le rendez-vous a été accepté."
+                    : "Le rendez-vous a été refusé.";
+            } else {
+                $_SESSION['flash'] = "Cette demande n'est plus en attente.";
+            }
+            $pdo->commit();
+        } catch (PDOException $ex) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $_SESSION['flash'] = "Une erreur est survenue. Réessayez.";
+        }
+    }
+    header('Location: dashboard_Medecin.php');
+    exit;
+}
+
+// Onglets : clé dans l'adresse => statut en base
+$onglets = [
+    'attente' => ['en attente', 'En attente'],
+    'accepte' => ['accepté',    'Acceptées'],
+    'refuse'  => ['refusé',     'Refusées'],
+    'expire'  => ['expiré',     'Expirées'],
+];
+$cle = $_GET['statut'] ?? 'attente';
+if (!isset($onglets[$cle])) {
+    $cle = 'attente';
+}
+$statutAffiche = $onglets[$cle][0];
+
+// Nombre de demandes par statut
+$st = $pdo->prepare(
+    "SELECT statut, COUNT(*) AS n FROM rendez_vous
+     WHERE id_medecin = ? GROUP BY statut"
+);
+$st->execute([$idMedecin]);
+$compte = [];
+foreach ($st->fetchAll() as $l) {
+    $compte[$l['statut']] = (int) $l['n'];
+}
+
+// Demandes du statut affiché
+$st = $pdo->prepare(
+    "SELECT r.id, r.`date`, r.heure, r.motif_consultation, r.date_creation, u.nom AS patient
+     FROM rendez_vous r JOIN utilisateur u ON u.id = r.id_patient
+     WHERE r.id_medecin = ? AND r.statut = ?
+     ORDER BY r.`date`, r.heure"
+);
+$st->execute([$idMedecin, $statutAffiche]);
+$demandes = $st->fetchAll();
+
+// Prochains rendez-vous acceptés
+$st = $pdo->prepare(
+    "SELECT r.`date`, r.heure, r.motif_consultation, u.nom AS patient
+     FROM rendez_vous r JOIN utilisateur u ON u.id = r.id_patient
+     WHERE r.id_medecin = ? AND r.statut = 'accepté' AND r.`date` >= CURDATE()
+     ORDER BY r.`date`, r.heure LIMIT 5"
+);
+$st->execute([$idMedecin]);
+$acceptes = $st->fetchAll();
+
+$flash = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
 ?>
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Espace médecin - Demandes</title>
-<link rel="stylesheet" href="dashboard_medecin.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Demandes de rendez-vous - Cabinet Médical</title>
+    <link rel="stylesheet" href="commun.css">
+    <link rel="stylesheet" href="dashboard_medecin.css">
 </head>
 <body>
+<div id="page">
+    <?php require 'menu.php'; ?>
+    <div class="med">
+        <h1>Demandes de rendez-vous</h1>
+        <p>Acceptez ou refusez les demandes. Sans réponse sous 24 heures, une demande expire automatiquement.</p>
 
-<header>
-    <div class="act"><div class="actif">
-            +
-        </div> <b>Cabinet médical</b></div>
-    <div>
-        <a href="#">Accueil</a>
-        <a href="dashboard_Medecin.php">Demandes</a>
-        <a href="#">Patients</a>
-        <a href="#">Statistiques</a>
-        <a href="deconnexion.php">Se déconnecter</a>
-    </div>
-</header>
+        <?php if ($flash): ?>
+            <div class="msg"><?= e($flash) ?></div>
+        <?php endif; ?>
 
-<h2 style="padding: 0 20px;">Demandes de rendez-vous</h2>
-<p style="padding: 0 20px;">Acceptez ou refusez les demandes. Sans réponse sous 24 heures, une demande expire automatiquement.</p>
-
-<div class="container">
-
-    <!-- COLONNE GAUCHE : DEMANDES A TRAITER -->
-    <div class="gauche">
-        <div class="filtres">
-            <button class="actif">En attente (<?php echo count($demandes_attente); ?>)</button>
-            <button>Acceptées</button>
-            <button>Refusées</button>
-            <button>Expirées</button>
+        <div class="onglets">
+            <?php foreach ($onglets as $k => [$statut, $libelle]): ?>
+                <a href="dashboard_Medecin.php?statut=<?= e($k) ?>"
+                   class="<?= $k === $cle ? 'actif-onglet' : '' ?>">
+                    <?= e($libelle) ?> (<?= $compte[$statut] ?? 0 ?>)
+                </a>
+            <?php endforeach; ?>
         </div>
 
-        <h3>À traiter</h3>
+        <div class="cols">
+            <section class="carte large">
+                <h2><?= e($onglets[$cle][1]) ?></h2>
 
-        <?php if (empty($demandes_attente)): ?>
-            <p>Aucune demande en attente pour le moment.</p>
-        <?php endif; ?>
+                <?php if (!$demandes): ?>
+                    <p>Aucune demande dans cette liste.</p>
+                <?php endif; ?>
 
-        <?php foreach ($demandes_attente as $demande): ?>
-            <div class="carte">
-                <span class="expire">En attente</span>
-                <b><?php echo htmlspecialchars($demande['nom']); ?></b><br>
-                <?php echo $demande['date']; ?> - <?php echo $demande['heure']; ?><br>
-                Motif : <?php echo htmlspecialchars($demande['motif_consultation']); ?><br><br>
+                <?php foreach ($demandes as $r): ?>
+                    <div class="ligne">
+                        <div class="ligne-haut">
+                            <strong style="font-size:18px"><?= e($r['patient']) ?></strong>
+                            <?php if ($statutAffiche === 'en attente'):
+                                $reste = strtotime($r['date_creation']) + 86400 - time();
+                                $h = max(0, (int) ceil($reste / 3600)); ?>
+                                <span class="badge">Expire dans <?= $h ?> h</span>
+                            <?php endif; ?>
+                        </div>
+                        <p style="font-weight:bold;color:#1b1b2f">
+                            <?= e(date_fr($r['date'])) ?> · <?= e(substr($r['heure'], 0, 5)) ?>
+                        </p>
+                        <p>Motif : <?= e((string) $r['motif_consultation']) ?></p>
 
-                <!-- Boutons qui envoient l'id de la demande -->
-                <a href="accepter.php?id=<?php echo $demande['id']; ?>">
-                    <button class="btn-accepter">Accepter</button>
-                </a>
-                <a href="refuser.php?id=<?php echo $demande['id']; ?>">
-                    <button class="btn-refuser">Refuser</button>
-                </a>
-            </div>
-        <?php endforeach; ?>
+                        <?php if ($statutAffiche === 'en attente'): ?>
+                            <div class="actions">
+                                <form method="post" action="dashboard_Medecin.php">
+                                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                                    <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+                                    <button type="submit" name="action" value="accepter" class="btn-ok">Accepter</button>
+                                </form>
+                                <form method="post" action="dashboard_Medecin.php">
+                                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                                    <input type="hidden" name="id" value="<?= (int) $r['id'] ?>">
+                                    <button type="submit" name="action" value="refuser" class="btn-non">Refuser</button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </section>
 
+            <section class="carte etroite">
+                <h2>Prochains rendez-vous</h2>
+                <?php if (!$acceptes): ?>
+                    <p>Aucun rendez-vous accepté à venir.</p>
+                <?php endif; ?>
+                <?php foreach ($acceptes as $a): ?>
+                    <div class="ok">
+                        <strong><?= e(date_fr($a['date'])) ?> · <?= e(substr($a['heure'], 0, 5)) ?></strong>
+                        <p style="margin:4px 0 0;font-size:15px;color:#3b3b55">
+                            <?= e($a['patient']) ?> · <?= e((string) $a['motif_consultation']) ?>
+                        </p>
+                    </div>
+                <?php endforeach; ?>
+                <p style="font-size:14px;color:#3b3b55">Chaque acceptation ou refus est enregistré dans le journal d’audit.</p>
+            </section>
+        </div>
     </div>
-
-    <!-- COLONNE DROITE : RENDEZ-VOUS ACCEPTES -->
-    <div class="droite">
-        <h3>Rendez-vous acceptés</h3>
-
-        <?php if (empty($rendez_vous_acceptes)): ?>
-            <p>Aucun rendez-vous accepté.</p>
-        <?php endif; ?>
-
-        <?php foreach ($rendez_vous_acceptes as $rdv): ?>
-            <div class="accepte-box">
-                <b><?php echo $rdv['date']; ?> - <?php echo $rdv['heure']; ?></b><br>
-                <?php echo htmlspecialchars($rdv['nom']); ?> - <?php echo htmlspecialchars($rdv['motif_consultation']); ?>
-            </div>
-        <?php endforeach; ?>
-
-        <p style="font-size:12px; color:grey;">Cliquez sur accepter ou refuser pour mettre à jour la liste.</p>
-    </div>
-
 </div>
 </body>
 </html>
